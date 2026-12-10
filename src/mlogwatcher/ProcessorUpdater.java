@@ -1,18 +1,22 @@
 package mlogwatcher;
 
+import arc.Core;
 import arc.Events;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.Lines;
 import arc.util.Log;
 import arc.util.Nullable;
+import mindustry.Vars;
 import mindustry.content.Fx;
 import mindustry.game.EventType;
 import mindustry.gen.Groups;
+import mindustry.graphics.Layer;
 import mindustry.graphics.Pal;
 import mindustry.logic.LVar;
 import mindustry.world.blocks.logic.LogicBlock;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
+import mlogwatcher.ui.MlogWatcherToolbar;
 import mlogwatcher.websocket.api.LogicProcessor;
 import mlogwatcher.websocket.api.ProcessorUpdateResults;
 import mlogwatcher.websocket.api.ProgramId;
@@ -21,26 +25,50 @@ import mlogwatcher.websocket.api.Response;
 import java.util.ArrayList;
 import java.util.List;
 
+import static mindustry.Vars.control;
+
 public class ProcessorUpdater {
     @Nullable
-    private static LogicBuild lastTappedLogicBuild = null;
+    public static LogicBuild lastTappedLogicBuild = null;
+
+    @Nullable
+    public static LogicBuild lastInjectedBuild = null;
 
     public static void init() {
         Events.on(EventType.TapEvent.class, e -> {
             if (e.tile.build instanceof LogicBuild logicBuild && accessible(logicBuild)) {
+                // Ignore link configuration events
+                if (lastTappedLogicBuild != null && control.input.config.getSelected() == lastTappedLogicBuild
+                        && lastTappedLogicBuild.validLink(logicBuild)) return;
+
+                if (MlogWatcherToolbar.autoInject && logicBuild != lastInjectedBuild && MlogWatcherToolbar.getLastCode() != null) {
+                    // Inject the last code into each tapped processor; do not repeat on multiple taps
+                    ProcessorUpdater.insertLogic(logicBuild, MlogWatcherToolbar.getLastCode());
+                    // In case the config menu was shown, hide it
+                    Core.app.post(control.input.config::forceHide);
+                    lastInjectedBuild = logicBuild;
+                }
+
                 lastTappedLogicBuild = logicBuild;
-            } else {
-                lastTappedLogicBuild = null;
+                return;
             }
+
+            lastTappedLogicBuild = null;
+            lastInjectedBuild = null;
         });
 
         Events.run(EventType.Trigger.draw, () -> {
             if (lastTappedLogicBuild == null || lastTappedLogicBuild.dead) return;
+
+            // Set draw layer to ensure the drawn image doesn't mesh with shields animation
+            float z = Draw.z();
             Draw.reset();
+            Draw.z(Layer.darkness + 2);
             Lines.stroke(1f);
             Draw.color(Pal.accent);
             Lines.poly(lastTappedLogicBuild.x, lastTappedLogicBuild.y, 4, 8f);
             Draw.reset();
+            Draw.z(z);
         });
 
         Events.on(EventType.ResetEvent.class, e -> lastTappedLogicBuild = null);
@@ -51,16 +79,14 @@ public class ProcessorUpdater {
     }
 
     public static String insertLogic(String asmCode) {
-        if (lastTappedLogicBuild == null || lastTappedLogicBuild.dead || !accessible(lastTappedLogicBuild)) {
-            Log.warn("[MlogWatcher] cannot find any selected logic block!");
-            return Response.ERR_NO_PROCESSOR_ATTACHED;
-        }
-
         return insertLogic(lastTappedLogicBuild, asmCode);
     }
 
     public static String insertLogic(@Nullable LogicBuild build, String asmCode) {
-        if (build == null || build.dead) {
+        MlogWatcherToolbar.setLastCode(asmCode);
+
+        if (build == null || build.dead || !accessible(build)) {
+            Vars.ui.showInfoToast("@mlogwatcher.no.processor", 2);
             Log.warn("[MlogWatcher] cannot find any selected logic block!");
             return Response.ERR_NO_PROCESSOR_ATTACHED;
         }
@@ -69,6 +95,7 @@ public class ProcessorUpdater {
 
         // Intentionally not using the in-game constant to be compatible with older releases as well
         if (compressed.length > 16_000) {
+            Vars.ui.showInfoToast("mlogwatcher.code.size.too.large", 2);
             Log.warn("[MlogWatcher] code size too large!");
 
             return Response.ERR_CODE_SIZE_TOO_LARGE;

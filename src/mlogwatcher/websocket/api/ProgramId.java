@@ -1,5 +1,6 @@
 package mlogwatcher.websocket.api;
 
+import arc.util.Log;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.Objects;
@@ -84,6 +85,11 @@ public final class ProgramId {
 
     public String toVersionString() {
         return "v" + major + "." + minor + "." + revision;
+    }
+
+    public String toUiString() {
+        String raw = '\n' + idPrefix + toVersionString();
+        return raw.replaceAll("\n[^:]+: *", "\n").substring(1);
     }
 
     @Override

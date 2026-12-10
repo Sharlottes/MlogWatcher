@@ -1,5 +1,6 @@
 package mlogwatcher;
 
+import arc.Core;
 import arc.files.Fi;
 import arc.struct.Seq;
 import arc.util.Log;
@@ -8,6 +9,7 @@ import mindustry.core.GameState;
 import mindustry.game.Schematic;
 import mindustry.game.Schematics;
 import mindustry.ui.dialogs.SchematicsDialog;
+import mlogwatcher.ui.MlogWatcherToolbar;
 import mlogwatcher.ui.SchematicsDialogSubclass;
 
 import java.lang.reflect.Field;
@@ -70,6 +72,8 @@ public class SchematicsUpdater {
             Vars.schematics.add(schematic);
             Log.info("[MlogWatcher] successfully updated schematic " + schematic.name());
 
+            MlogWatcherToolbar.setLastSchematic(schematic);
+
             // We need to update the Schematics dialog if it is shown
             SchematicsDialog dialog = Vars.ui.schematics;
             if (dialog.isShown()) {
@@ -85,17 +89,17 @@ public class SchematicsUpdater {
 
             Settings.updateNumberOfSchematics();
             if (Vars.state.is(GameState.State.playing)) {
-                Vars.ui.showInfoToast("Imported schematic [gold]" + schematic.name(), 2);
+                Vars.ui.showInfoToast(Core.bundle.format("mlogwatcher.imported.schematic", schematic.name()), 2);
             } else {
                 dialog.showInfo(schematic);
             }
         } catch (Throwable th) {
-            Log.err("Error updating schematic", th);
+            Log.err("[MlogWatcher] Error updating schematic", th);
         }
     }
 
     public static String extractSelectedSchematics() {
-        Log.info("Found " + Vars.ui.schematics.getClass().getSimpleName());
+        Log.info("[MlogWatcher] Found " + Vars.ui.schematics.getClass().getSimpleName());
 
         SchematicsDialog.SchematicInfoDialog info;
         try {

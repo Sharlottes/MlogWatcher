@@ -10,7 +10,7 @@ public class SchematicsDialogSubclass extends SchematicsDialog {
 
     @Override
     public void showInfo(Schematic schematic) {
-        Log.info("Displaying schematic: " + schematic.name());
+        Log.info("[MlogWatcher] Displaying schematic: " + schematic.name());
         lastSelectedSchematic = schematic;
         super.showInfo(schematic);
     }
@@ -18,9 +18,9 @@ public class SchematicsDialogSubclass extends SchematicsDialog {
     public static void init() {
         SchematicsDialog previous = Vars.ui.schematics;
         Vars.ui.schematics = new SchematicsDialogSubclass();
-        Log.info("Replaced " + previous.getClass().getSimpleName() + " with " + Vars.ui.schematics.getClass().getSimpleName());
+        Log.info("[MlogWatcher] Replaced " + previous.getClass().getSimpleName() + " with " + Vars.ui.schematics.getClass().getSimpleName());
 
-        previous.shown(() -> Log.info("Original schematics screen shown"));
-        Vars.ui.schematics.shown(() -> Log.info("Overridden schematics screen shown"));
+        previous.shown(() -> Log.info("[MlogWatcher] Original schematics screen shown"));
+        Vars.ui.schematics.shown(() -> Log.info("[MlogWatcher] Overridden schematics screen shown"));
     }
 }
